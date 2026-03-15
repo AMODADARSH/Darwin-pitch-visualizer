@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Pitch Visualizer</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0c1a;
+      --surface:   #131428;
+      --card:      #1a1c35;
+      --card-hover:#1f2240;
+      --border:    rgba(120,120,255,0.18);
+      --purple:    #7c6af7;
+      --blue:      #4fa3e0;
+      --pink:      #e07cda;
+      --green:     #5edc8c;
+      --text:      #e8eaf6;
+      --muted:     #8b8fb8;
+      --radius:    16px;
+      --shadow:    0 8px 32px rgba(0,0,0,0.45);
+      --glow:      0 0 40px rgba(124,106,247,0.25);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── Background gradient orbs ─────────────────────────────────────── */
+    body::before {
+      content: "";
+      position: fixed; inset: 0; z-index: -1;
+      background:
+        radial-gradient(ellipse 900px 500px at 10% 0%,  rgba(124,106,247,0.12) 0%, transparent 70%),
+        radial-gradient(ellipse 700px 600px at 90% 80%, rgba(79,163,224,0.10) 0%, transparent 70%),
+        var(--bg);
+    }
+
+    /* ── Layout ───────────────────────────────────────────────────────── */
+    .container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+    /* ── Header ───────────────────────────────────────────────────────── */
+    header {
+      padding: 56px 0 32px;
+      text-align: center;
+    }
+    header .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--purple), var(--blue));
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 4px 14px;
+      border-radius: 20px;
+      margin-bottom: 20px;
+    }
+    header h1 {
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #fff 0%, var(--purple) 55%, var(--blue) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1.15;
+    }
+    header p {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 540px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    /* ── Input card ───────────────────────────────────────────────────── */
+    .input-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 36px 40px;
+      margin: 8px 0 40px;
+      box-shadow: var(--shadow);
+    }
+
+    .input-card label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 140px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.97rem;
+      line-height: 1.7;
+      padding: 16px 18px;
+      resize: vertical;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+      font-family: inherit;
+    }
+    textarea:focus {
+      border-color: var(--purple);
+      box-shadow: 0 0 0 3px rgba(124,106,247,0.15);
+    }
+    textarea::placeholder { color: var(--muted); }
+
+    /* ── Style selector ───────────────────────────────────────────────── */
+    .style-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+    .style-row label { margin: 0; align-self: center; flex-shrink: 0; }
+
+    .style-btn {
+      cursor: pointer;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 16px;
+      transition: all 0.18s;
+      user-select: none;
+    }
+    .style-btn:hover { border-color: var(--purple); color: var(--text); }
+    .style-btn.active {
+      border-color: var(--purple);
+      background: rgba(124,106,247,0.18);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(124,106,247,0.25);
+    }
+
+    /* ── Generate button ──────────────────────────────────────────────── */
+    .actions { margin-top: 26px; display: flex; align-items: center; gap: 16px; }
+
+    #generateBtn {
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--purple), var(--blue));
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 0.97rem;
+      font-weight: 700;
+      padding: 13px 36px;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      box-shadow: 0 4px 20px rgba(124,106,247,0.4);
+      letter-spacing: 0.3px;
+    }
+    #generateBtn:hover { opacity: 0.88; transform: translateY(-1px); box-shadow: 0 6px 28px rgba(124,106,247,0.5); }
+    #generateBtn:active { transform: translateY(0); }
+    #generateBtn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+    #statusText { color: var(--muted); font-size: 0.88rem; }
+
+    /* ── Progress bar ─────────────────────────────────────────────────── */
+    #progressWrap {
+      display: none;
+      height: 4px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 18px;
+    }
+    #progressBar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--purple), var(--blue));
+      transition: width 0.4s ease;
+      border-radius: 4px;
+    }
+
+    /* ── Storyboard section ───────────────────────────────────────────── */
+    #storyboard { margin-top: 16px; padding-bottom: 80px; }
+
+    #boardHeader {
+      display: none;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+    #boardHeader h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    #boardHeader .divider {
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+    #panelCount {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+    }
+
+    /* ── Panel grid ───────────────────────────────────────────────────── */
+    #panelGrid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 28px;
+    }
+
+    /* ── Individual panel ─────────────────────────────────────────────── */
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      animation: panelReveal 0.5s ease forwards;
+      opacity: 0;
+      transform: translateY(24px);
+      transition: box-shadow 0.25s, transform 0.25s;
+    }
+    .panel:hover {
+      box-shadow: var(--glow), var(--shadow);
+      transform: translateY(-3px);
+    }
+
+    @keyframes panelReveal {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Panel number badge */
+    .panel-num {
+      position: absolute;
+      top: 14px; left: 14px;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+    }
+
+    /* Image area */
+    .panel-img-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: var(--surface);
+      overflow: hidden;
+    }
+    .panel-img-wrap img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.4s ease;
+    }
+    .panel:hover .panel-img-wrap img { transform: scale(1.03); }
+
+    /* Skeleton loading state */
+    .skeleton {
+      width: 100%; height: 100%;
+      background: linear-gradient(
+        90deg,
+        rgba(255,255,255,0.04) 25%,
+        rgba(255,255,255,0.09) 50%,
+        rgba(255,255,255,0.04) 75%
+      );
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+
+    .skeleton-spinner {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 12px;
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(124,106,247,0.2);
+      border-top-color: var(--purple);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .skeleton-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 500;
+      text-align: center;
+      padding: 0 20px;
+      max-width: 260px;
+    }
+
+    /* Error image state */
+    .panel-img-error {
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.83rem;
+      text-align: center;
+      padding: 20px;
+    }
+    .panel-img-error .err-icon { font-size: 2rem; }
+
+    /* Panel body */
+    .panel-body { padding: 20px 22px 22px; }
+
+    .panel-caption {
+      font-size: 0.96rem;
+      line-height: 1.65;
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+
+    /* Expandable prompt */
+    .prompt-toggle {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--purple);
+      letter-spacing: 0.5px;
+      user-select: none;
+      transition: opacity 0.2s;
+      background: none;
+      border: none;
+      padding: 0;
+    }
+    .prompt-toggle:hover { opacity: 0.75; }
+    .prompt-toggle .arrow { transition: transform 0.2s; display: inline-block; }
+    .prompt-toggle.open .arrow { transform: rotate(90deg); }
+
+    .prompt-detail {
+      display: none;
+      margin-top: 12px;
+      padding: 14px 16px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+    .prompt-detail.open { display: block; }
+
+    .prompt-detail .label {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 6px;
+    }
+    .label-claude { background: rgba(94,220,140,0.15); color: var(--green); }
+    .label-keyword { background: rgba(79,163,224,0.15); color: var(--blue); }
+
+    /* ── Error banner ─────────────────────────────────────────────────── */
+    #errorBanner {
+      display: none;
+      background: rgba(220,72,72,0.12);
+      border: 1px solid rgba(220,72,72,0.35);
+      border-radius: 10px;
+      padding: 16px 20px;
+      color: #ff8080;
+      font-size: 0.9rem;
+      margin-top: 18px;
+    }
+
+    /* ── Sample text helper ───────────────────────────────────────────── */
+    .sample-link {
+      font-size: 0.82rem;
+      color: var(--purple);
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+    }
+    .sample-link:hover { opacity: 0.75; }
+
+    /* ── Footer ───────────────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 32px 0;
+      color: var(--muted);
+      font-size: 0.78rem;
+      border-top: 1px solid var(--border);
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- ── Header ─────────────────────────────────────────────────────────── -->
+  <header>
+    <div class="badge">🎬 AI Storyboard Generator</div>
+    <h1>The Pitch Visualizer</h1>
+    <p>Paste a customer story or narrative. Claude engineers the prompts. DALL-E 3 brings every scene to life.</p>
+  </header>
+
+  <!-- ── Input card ─────────────────────────────────────────────────────── -->
+  <div class="input-card">
+
+    <label for="narrative">YOUR NARRATIVE</label>
+    <textarea
+      id="narrative"
+      placeholder="Paste your customer success story or sales narrative here (3–6 sentences recommended)…"
+      rows="5"
+    ></textarea>
+
+    <div style="margin-top:8px; text-align:right;">
+      <button class="sample-link" onclick="loadSample()">Load sample story →</button>
+    </div>
+
+    <!-- Style selector -->
+    <div class="style-row">
+      <label>VISUAL STYLE</label>
+      <button class="style-btn active"  data-style="digital_art">    Digital Art</button>
+      <button class="style-btn"         data-style="photorealistic">  Photorealistic</button>
+      <button class="style-btn"         data-style="watercolor">      Watercolor</button>
+      <button class="style-btn"         data-style="corporate">       Corporate</button>
+      <button class="style-btn"         data-style="cinematic">       Cinematic</button>
+    </div>
+
+    <!-- Progress -->
+    <div id="progressWrap"><div id="progressBar"></div></div>
+
+    <!-- Actions -->
+    <div class="actions">
+      <button id="generateBtn" onclick="generate()">✦ Generate Storyboard</button>
+      <span id="statusText"></span>
+    </div>
+
+    <!-- Error banner -->
+    <div id="errorBanner"></div>
+  </div>
+
+  <!-- ── Storyboard ──────────────────────────────────────────────────────── -->
+  <section id="storyboard">
+    <div id="boardHeader">
+      <h2>Storyboard</h2>
+      <div class="divider"></div>
+      <span id="panelCount"></span>
+    </div>
+    <div id="panelGrid"></div>
+  </section>
+
+</div>
+
+<footer>
+  The Pitch Visualizer · Built with Claude + DALL-E 3 · Challenge 2
+</footer>
+
+<!-- ── JavaScript ────────────────────────────────────────────────────────── -->
+<script>
+  /* ── Style selection ──────────────────────────────────────────────── */
+  let selectedStyle = "digital_art";
+
+  document.querySelectorAll(".style-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".style-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedStyle = btn.dataset.style;
+    });
+  });
+
+  /* ── Sample story ─────────────────────────────────────────────────── */
+  function loadSample() {
+    document.getElementById("narrative").value =
+      "A small bakery in Portland was struggling to keep up with rising demand and manual order tracking. " +
+      "After integrating our platform, the owner replaced three spreadsheets with a single real-time dashboard. " +
+      "Within one month, order fulfilment errors dropped by 80% and the bakery opened a second location with confidence. " +
+      "Today, the owner spends mornings baking instead of battling logistics—because the right tools finally match her ambition.";
+  }
+
+  /* ── Generate ─────────────────────────────────────────────────────── */
+  function generate() {
+    const text = document.getElementById("narrative").value.trim();
+    if (!text) { showError("Please enter a narrative first."); return; }
+
+    clearUI();
+    setLoading(true, "Segmenting narrative…");
+
+    const evtSource = new EventSource("/generate?" + new URLSearchParams());
+
+    // Use fetch + ReadableStream for POST with SSE
+    evtSource.close();
+    streamGenerate(text, selectedStyle);
+  }
+
+  function streamGenerate(text, style) {
+    let totalPanels  = 0;
+    let doneCount    = 0;
+    let buffer       = "";
+
+    fetch("/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, style }),
+    }).then(resp => {
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+
+      function read() {
+        reader.read().then(({ done, value }) => {
+          if (done) return;
+          buffer += decoder.decode(value, { stream: true });
+
+          const events = buffer.split("\n\n");
+          buffer = events.pop(); // keep incomplete tail
+
+          events.forEach(raw => {
+            const line = raw.trim();
+            if (!line.startsWith("data:")) return;
+            const json = line.replace(/^data:\s*/, "");
+            try { handleEvent(JSON.parse(json)); } catch(_) {}
+          });
+
+          read();
+        });
+      }
+      read();
+
+      function handleEvent(evt) {
+        if (evt.type === "start") {
+          totalPanels = evt.total;
+          setStatus(`Generating ${totalPanels} panel${totalPanels > 1 ? "s" : ""}…`);
+          document.getElementById("boardHeader").style.display = "flex";
+          document.getElementById("panelCount").textContent = `${totalPanels} Panels`;
+          document.getElementById("progressWrap").style.display = "block";
+          // Pre-create skeleton cards
+          for (let i = 0; i < totalPanels; i++) createSkeletonPanel(i);
+        }
+
+        if (evt.type === "processing") {
+          updateSkeletonLabel(evt.index, evt.segment);
+          setStatus(`Rendering panel ${evt.index + 1} of ${totalPanels}…`);
+        }
+
+        if (evt.type === "panel") {
+          doneCount++;
+          fillPanel(evt);
+          updateProgress(doneCount / totalPanels * 100);
+          setStatus(`Panel ${doneCount} of ${totalPanels} complete`);
+        }
+
+        if (evt.type === "done") {
+          setLoading(false, "");
+          setStatus(`✓ Storyboard complete — ${totalPanels} panels generated`);
+        }
+
+        if (evt.type === "error") {
+          setLoading(false, "");
+          showError(evt.message);
+        }
+      }
+    }).catch(err => {
+      setLoading(false, "");
+      showError("Connection error: " + err.message);
+    });
+  }
+
+  /* ── Panel creation ───────────────────────────────────────────────── */
+  function createSkeletonPanel(index) {
+    const grid = document.getElementById("panelGrid");
+    const div  = document.createElement("div");
+    div.className = "panel";
+    div.id = `panel-${index}`;
+    div.style.animationDelay = `${index * 80}ms`;
+    div.innerHTML = `
+      <div class="panel-img-wrap">
+        <div class="skeleton"></div>
+        <div class="skeleton-spinner">
+          <div class="spinner"></div>
+          <div class="skeleton-label" id="skel-label-${index}">Preparing scene…</div>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div style="height:14px;background:rgba(255,255,255,0.06);border-radius:4px;margin-bottom:10px;"></div>
+        <div style="height:14px;background:rgba(255,255,255,0.04);border-radius:4px;width:75%;"></div>
+      </div>`;
+    grid.appendChild(div);
+  }
+
+  function updateSkeletonLabel(index, segment) {
+    const lbl = document.getElementById(`skel-label-${index}`);
+    if (lbl) lbl.textContent = truncate(segment, 60);
+  }
+
+  function fillPanel(evt) {
+    const div = document.getElementById(`panel-${evt.index}`);
+    if (!div) return;
+
+    const methodLabel = evt.prompt_method === "claude"
+      ? `<span class="label label-claude">✦ Claude</span>`
+      : `<span class="label label-keyword">⟐ Keyword</span>`;
+
+    const imgContent = evt.image_url
+      ? `<img src="${evt.image_url}" alt="Scene ${evt.index + 1}" loading="lazy" />`
+      : `<div class="panel-img-error">
+           <div class="err-icon">⚠</div>
+           <div>${evt.error ? truncate(evt.error, 90) : "Image generation failed"}</div>
+         </div>`;
+
+    div.innerHTML = `
+      <div class="panel-img-wrap">
+        <span class="panel-num">Scene ${evt.index + 1}</span>
+        ${imgContent}
+      </div>
+      <div class="panel-body">
+        <p class="panel-caption">${escHtml(evt.original_text)}</p>
+        <button class="prompt-toggle" onclick="togglePrompt(this)">
+          <span class="arrow">›</span> View engineered prompt
+        </button>
+        <div class="prompt-detail">
+          ${methodLabel}
+          <p style="margin-top:8px;">${escHtml(evt.enhanced_prompt)}</p>
+        </div>
+      </div>`;
+  }
+
+  /* ── Helpers ──────────────────────────────────────────────────────── */
+  function togglePrompt(btn) {
+    btn.classList.toggle("open");
+    btn.nextElementSibling.classList.toggle("open");
+    btn.querySelector(".arrow").style.transform =
+      btn.classList.contains("open") ? "rotate(90deg)" : "";
+  }
+
+  function updateProgress(pct) {
+    document.getElementById("progressBar").style.width = pct + "%";
+  }
+
+  function setLoading(on, msg) {
+    document.getElementById("generateBtn").disabled = on;
+    if (msg) setStatus(msg);
+  }
+
+  function setStatus(msg) {
+    document.getElementById("statusText").textContent = msg;
+  }
+
+  function showError(msg) {
+    const el = document.getElementById("errorBanner");
+    el.textContent = "⚠ " + msg;
+    el.style.display = "block";
+  }
+
+  function clearUI() {
+    document.getElementById("panelGrid").innerHTML = "";
+    document.getElementById("errorBanner").style.display = "none";
+    document.getElementById("boardHeader").style.display = "none";
+    document.getElementById("progressBar").style.width = "0%";
+    document.getElementById("progressWrap").style.display = "none";
+  }
+
+  function truncate(str, n) {
+    return str.length > n ? str.slice(0, n) + "…" : str;
+  }
+
+  function escHtml(str) {
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+</script>
+
+</body>
+</html>
